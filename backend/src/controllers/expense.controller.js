@@ -17,7 +17,6 @@ export const createExpenseController = async (req, res) => {
     const result = await createExpense({
       userId: req.user.id,
       ...value,
-      skipDuplicate: req.body.skipDuplicate === true,
     });
 
     if (result && result.skipped) {

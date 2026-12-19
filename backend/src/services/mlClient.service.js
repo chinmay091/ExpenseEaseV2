@@ -1,9 +1,9 @@
 /**
  * ML Client Service - Budget Prediction
- * Uses embedded LSTM ONNX model with built-in EWMA fallback
+ * Uses the EWMA forecast in budgetForecast.service.js
  */
 
-import { predictBudget, getBudgetLstmConfig } from "./budgetLstm.service.js";
+import { predictBudget } from "./budgetForecast.service.js";
 
 export const getMlSignals = async ({ userId, category, history }) => {
     const formattedHistory = history.map(h => ({
@@ -38,5 +38,3 @@ export const getMlSignals = async ({ userId, category, history }) => {
         return null;
     }
 };
-
-export const getMlConfig = () => getBudgetLstmConfig();

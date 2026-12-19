@@ -48,12 +48,6 @@ export const initRedis = async () => {
 
 export const getRedisClient = () => client;
 
-export const redisClient = {
-    sendCommand: (...args) => client?.call(...args),
-};
-
-export const isRedisConnected = () => isConnected;
-
 const hashKey = (input) => {
     return crypto.createHash("md5").update(input).digest("hex");
 };
@@ -89,20 +83,6 @@ export const setCache = async (prefix, key, value, ttl = DEFAULT_TTL) => {
     }
 };
 
-export const invalidateCache = async (prefix) => {
-    if (!isConnected || !client) return;
-
-    try {
-        const keys = await client.keys(`${prefix}:*`);
-        if (keys.length > 0) {
-            await client.del(...keys);
-            console.log(`[CACHE] Invalidated ${keys.length} keys for ${prefix}`);
-        }
-    } catch (error) {
-        console.error("[CACHE] Invalidate error:", error.message);
-    }
-};
-
 export const CACHE_KEYS = {
     SMS_PARSE: "sms_parse",
     EMAIL_PARSE: "email_parse",
@@ -117,4 +97,3 @@ export const CACHE_TTL = {
     ANALYTICS: 1800,
 };
 
-export { client as ioredisClient };

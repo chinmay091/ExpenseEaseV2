@@ -1,10 +1,11 @@
 import { classifyByKeywords } from "../utils/categoryClassifier.util.js";
 import { loadVocab, isVocabLoaded, tokenize, tokensToIds, softmax } from "../utils/tokenizer.util.js";
-import { finalDecision, quickRegexCheck } from "../utils/smsDecision.util.js";
+import { finalDecision, quickRegexCheck, pickTransactionType } from "../utils/smsDecision.util.js";
 import { extractEntities, buildDescription, getConfidenceLevel } from "../utils/smsParser.util.js";
 import { REGEX_PATTERNS, BANK_KEYWORDS, ML_CONFIG, isOfficialBankSender } from "../constants/smsPatterns.js";
 import { isLLMEnabled } from "../utils/llm.util.js";
 import * as ort from "onnxruntime-node";
+import crypto from "crypto";
 import path from "path";
 import { fileURLToPath } from "url";
 
@@ -12,8 +13,8 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PROJECT_ROOT = path.resolve(__dirname, "../../..");
 
 const ML_MODEL_ENABLED = process.env.SMS_ML_MODEL_ENABLED === "true";
-const ML_MODEL_PATH = process.env.SMS_ML_MODEL_PATH || path.join(PROJECT_ROOT, "ML/sms_classifier.onnx");
-const VOCAB_PATH = process.env.SMS_VOCAB_PATH || path.join(PROJECT_ROOT, "ML/sms_model/vocab.txt");
+const ML_MODEL_PATH = process.env.SMS_ML_MODEL_PATH || path.join(PROJECT_ROOT, "ML/new_model/sms_classifier.onnx");
+const VOCAB_PATH = process.env.SMS_VOCAB_PATH || path.join(PROJECT_ROOT, "ML/sms_model_3class/vocab.txt");
 
 let mlSession = null;
 let mlModelLoaded = false;
@@ -68,6 +69,10 @@ const classifyWithMLModel = async (messages) => {
             const output = await mlSession.run(feeds);
 
             const logits = Array.from(output.logits.data);
+            if (logits.length !== 3) {
+                // e.g. the old 2-class export: fail loudly and fall back to rules instead of NaN.
+                throw new Error(`expected a 3-class model (NotTransaction/Debit/Credit), got ${logits.length} outputs`);
+            }
             const probs = softmax(logits);
 
             // 3-class model: probs[0]=NotTransaction, probs[1]=Debit, probs[2]=Credit
@@ -79,8 +84,7 @@ const classifyWithMLModel = async (messages) => {
             results.push({
                 is_transactional: decision.is_transactional,
                 confidence: decision.confidence,
-                // Use ML-predicted transaction type instead of regex-based detection
-                transaction_type: decision.is_transactional ? mlTransactionType : null,
+                transaction_type: decision.is_transactional ? pickTransactionType(decision, mlTransactionType, body) : null,
                 entities: decision.is_transactional ? extractEntities(body) : null,
                 decision,
                 ml_probs: { notTransaction: probs[0], debit: probs[1], credit: probs[2] },
@@ -94,7 +98,20 @@ const classifyWithMLModel = async (messages) => {
     }
 };
 
-const mlResultToTransaction = (mlResult, rawMessage) => {
+// Same SMS (sender + phone timestamp + text) always gets the same ref, so re-imports are
+// skipped, while two identical purchases at different times get different refs.
+const smsSourceRef = (msg) => crypto
+    .createHash("sha256")
+    .update(`sms|${msg.address || msg.sender || ""}|${msg.date ?? ""}|${msg.body || ""}`)
+    .digest("hex");
+
+const smsOccurredAt = (msg) => {
+    const ms = Number(msg.date);
+    return Number.isFinite(ms) && ms > 0 ? new Date(ms).toISOString() : null;
+};
+
+const mlResultToTransaction = (mlResult, msg) => {
+    const rawMessage = msg.body || "";
     if (!mlResult.is_transactional || !mlResult.entities?.amount) {
         return null;
     }
@@ -116,6 +133,8 @@ const mlResultToTransaction = (mlResult, rawMessage) => {
         suggestedCategory: categoryMatch?.category || null,
         categoryMatchSource: categoryMatch?.source || null,
         categoryMatchKeyword: categoryMatch?.matchedKeyword || null,
+        sourceRef: smsSourceRef(msg),
+        occurredAt: smsOccurredAt(msg),
     };
 };
 
@@ -138,7 +157,7 @@ export const parseTransactionSms = async (messages) => {
                 else if (result.is_transactional) stats.accepted++;
                 else stats.rejected++;
 
-                const transaction = mlResultToTransaction(result, messages[i]?.body || "");
+                const transaction = mlResultToTransaction(result, messages[i] || {});
                 if (transaction) transactions.push(transaction);
             }
 
@@ -191,6 +210,12 @@ const parseWithRegex = (messages) => {
             }
         }
 
+        // The transaction amount comes first; a later amount is usually the balance.
+        const firstAmount = body.match(REGEX_PATTERNS.amount);
+        if (transaction && firstAmount) {
+            transaction.amount = parseFloat(firstAmount[1].replace(/,/g, ''));
+        }
+
         if (transaction?.amount > 0) {
             const accountMatch = body.match(REGEX_PATTERNS.account);
             if (accountMatch) transaction.account = accountMatch[1];
@@ -210,6 +235,8 @@ const parseWithRegex = (messages) => {
             transaction.source = 'sms';
             transaction.confidence = 'medium';
             transaction.rawMessage = body.substring(0, 150);
+            transaction.sourceRef = smsSourceRef(msg);
+            transaction.occurredAt = smsOccurredAt(msg);
 
             transactions.push(transaction);
         }

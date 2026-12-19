@@ -2,16 +2,17 @@ import { Queue, Worker } from "bullmq";
 import { connection } from "../config/bullmq.config.js";
 import { generateBudgetsForUser } from "../services/budget.service.js";
 import { cleanupExpiredTokens } from "../services/auth.service.js";
-import { autoContributeToGoals } from "../services/goal.service.js";
 import { checkBudgetWarnings, checkBillReminders, sendWeeklySummary } from "../services/notification.service.js";
 import { User } from "../models/index.js";
+import { runOnce } from "./runOnce.js";
 
 // Create queue for scheduled jobs
 export const scheduledQueue = new Queue("scheduled-jobs", { connection });
 
-// Job processor definitions
-const jobProcessors = {
-    "budget-recalculation": async () => {
+// Job processor definitions. Steps go through runOnce so a job re-run after a crash or
+// redeploy does not repeat work (or notifications) already done.
+export const jobProcessors = {
+    "budget-recalculation": async (job) => {
         console.log("[CRON] Starting daily budget recalculation");
         const users = await User.findAll({ attributes: ["id"] });
         console.log(`[CRON] Found ${users.length} users to process`);
@@ -21,7 +22,7 @@ const jobProcessors = {
 
         for (const user of users) {
             try {
-                await generateBudgetsForUser({ userId: user.id });
+                await runOnce(job, user.id, () => generateBudgetsForUser({ userId: user.id }));
                 successCount++;
             } catch (err) {
                 failCount++;
@@ -40,46 +41,30 @@ const jobProcessors = {
         return { deleted };
     },
 
-    "goal-auto-contribution": async () => {
-        console.log("[CRON] Starting goal auto-contribution check");
-        const users = await User.findAll({ attributes: ["id"] });
-
-        let processedCount = 0;
-        for (const user of users) {
-            try {
-                await autoContributeToGoals(user.id);
-                processedCount++;
-            } catch (err) {
-                console.error(`[CRON] Auto-contribution failed for user ${user.id}:`, err.message);
-            }
-        }
-
-        console.log(`[CRON] Goal auto-contribution completed: ${processedCount} processed`);
-        return { processedCount };
-    },
-
-    "budget-warnings": async () => {
+    "budget-warnings": async (job) => {
         console.log("[CRON] Starting budget warnings check");
-        const result = await checkBudgetWarnings();
+        const { skipped, result } = await runOnce(job, "all", checkBudgetWarnings);
+        if (skipped) return { skipped };
         console.log(`[CRON] Budget warnings: checked ${result.checked}, sent ${result.warnings}`);
         return result;
     },
 
-    "bill-reminders": async () => {
+    "bill-reminders": async (job) => {
         console.log("[CRON] Starting bill reminders check");
-        const result = await checkBillReminders();
+        const { skipped, result } = await runOnce(job, "all", checkBillReminders);
+        if (skipped) return { skipped };
         console.log(`[CRON] Bill reminders: checked ${result.checked}, sent ${result.reminders}`);
         return result;
     },
 
-    "weekly-summary": async () => {
+    "weekly-summary": async (job) => {
         console.log("[CRON] Starting weekly summary notifications");
         const users = await User.findAll({ attributes: ["id"] });
 
         let sentCount = 0;
         for (const user of users) {
             try {
-                await sendWeeklySummary(user.id);
+                await runOnce(job, user.id, () => sendWeeklySummary(user.id));
                 sentCount++;
             } catch (err) {
                 console.error(`[CRON] Weekly summary failed for user ${user.id}:`, err.message);
@@ -99,7 +84,7 @@ const scheduledWorker = new Worker(
         if (!processor) {
             throw new Error(`Unknown job: ${job.name}`);
         }
-        return await processor(job.data);
+        return await processor(job);
     },
     { connection, concurrency: 1 }
 );
@@ -116,7 +101,6 @@ scheduledWorker.on("failed", (job, err) => {
 const schedules = [
     { name: "budget-recalculation", pattern: "0 0 * * *", description: "Daily budget recalculation" },
     { name: "token-cleanup", pattern: "0 3 * * *", description: "Daily token cleanup" },
-    { name: "goal-auto-contribution", pattern: "0 6 * * *", description: "Daily goal auto-contribution" },
     { name: "bill-reminders", pattern: "0 8 * * *", description: "Daily bill reminders" },
     { name: "budget-warnings", pattern: "0 9 * * *", description: "Daily budget warnings" },
     { name: "weekly-summary", pattern: "0 10 * * 0", description: "Weekly spending summary" },

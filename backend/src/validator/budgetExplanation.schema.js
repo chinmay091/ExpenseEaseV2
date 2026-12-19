@@ -15,8 +15,5 @@ export const BudgetExplanationBatchSchema = z.array(
   BudgetExplanationSchema
 );
 
-export const validateBudgetExplanation = (data) =>
-  BudgetExplanationSchema.parse(data);
-
 export const validateBudgetExplanationBatch = (data) =>
   BudgetExplanationBatchSchema.parse(data);

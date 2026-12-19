@@ -8,6 +8,7 @@ export const createExpenseSchema = z.object({
     date: z.string().datetime().optional(),
     source: z.enum(["manual", "sms", "gmail", "scan"]).default("manual"),
     receiptFileId: z.string().nullish(),
+    sourceRef: z.string().regex(/^[a-f0-9]{64}$/).optional(),
 });
 
 export const updateExpenseSchema = z.object({
@@ -20,10 +21,3 @@ export const updateExpenseSchema = z.object({
     message: "At least one field must be provided",
 });
 
-export const bulkExpenseSchema = z.object({
-    expenses: z.array(createExpenseSchema).min(1).max(100),
-});
-
-export const validateCreateExpense = (data) => createExpenseSchema.parse(data);
-export const validateUpdateExpense = (data) => updateExpenseSchema.parse(data);
-export const validateBulkExpense = (data) => bulkExpenseSchema.parse(data);

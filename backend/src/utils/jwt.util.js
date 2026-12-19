@@ -15,7 +15,9 @@ export const verifyAccessToken = (token) => {
 // Refresh Token - long lived (for getting new access tokens)
 export const generateRefreshToken = (payload) => {
     return jwt.sign(payload, process.env.JWT_REFRESH_SECRET, { 
-        expiresIn: process.env.JWT_REFRESH_EXPIRES_IN || "7d" 
+        expiresIn: process.env.JWT_REFRESH_EXPIRES_IN || "7d",
+        // Unique id: without it, two tokens issued to one user in the same second are identical.
+        jwtid: crypto.randomUUID(),
     });
 };
 
@@ -26,20 +28,4 @@ export const verifyRefreshToken = (token) => {
 // Helper to decode token without verification (to get expiry)
 export const decodeToken = (token) => {
     return jwt.decode(token);
-};
-
-// Generate a random token string for additional security
-export const generateTokenHash = () => {
-    return crypto.randomBytes(32).toString("hex");
-};
-
-// Legacy functions for backward compatibility (deprecated)
-export const generateToken = (payload) => {
-    console.warn("generateToken is deprecated, use generateAccessToken instead");
-    return generateAccessToken(payload);
-};
-
-export const verifyToken = (token) => {
-    console.warn("verifyToken is deprecated, use verifyAccessToken instead");
-    return verifyAccessToken(token);
 };

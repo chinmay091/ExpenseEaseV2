@@ -6,12 +6,14 @@ import {
 
 const LLM_ENABLED = process.env.LLM_ENABLED === "true";
 
-const llm = new ChatGoogleGenerativeAI({
+// Created on first use so importing this module needs no API key when the LLM is disabled.
+let llm = null;
+const getLlm = () => (llm ??= new ChatGoogleGenerativeAI({
   model: "gemini-1.5-flash",
   temperature: 0.4,
   apiKey: process.env.GOOGLE_API_KEY,
   maxRetries: 1,
-});
+}));
 
 const batchExplanationPrompt = new PromptTemplate({
   inputVariables: ["budgets", "currency"],
@@ -82,7 +84,7 @@ export const generateBudgetExplanationsBatch = async (inputs, currency = "INR") 
 
   const validated = validateBudgetExplanationBatch(inputs);
 
-  const chain = batchExplanationPrompt.pipe(llm);
+  const chain = batchExplanationPrompt.pipe(getLlm());
 
   const payload = JSON.stringify(
     validated.map((b) => ({
@@ -115,55 +117,5 @@ export const generateBudgetExplanationsBatch = async (inputs, currency = "INR") 
   } catch (err) {
     console.error("Budget explanation generation failed:", err.message);
     return generateSmartFallback(inputs);
-  }
-};
-
-export const generateFinancialSummary = async (budgetData, totalIncome = null) => {
-  if (!LLM_ENABLED) {
-    return "Your budgets are set based on your recent spending patterns. Review each category for detailed insights.";
-  }
-
-  const summaryPrompt = new PromptTemplate({
-    inputVariables: ["data", "income"],
-    template: `You are a financial advisor giving a brief monthly summary.
-
-DATA:
-- Total budgeted: ₹{totalBudget}
-- Categories: {categoryCount}
-- Highest spend category: {topCategory} (₹{topAmount})
-- Overall trend: {overallTrend}
-{incomeContext}
-
-Write a 2-3 sentence friendly summary of their financial situation this month. Be encouraging but honest. No JSON, just plain text.`,
-  });
-
-  const totalBudget = budgetData.reduce((sum, b) => sum + b.suggestedBudget, 0);
-  const topCategory = budgetData.reduce((max, b) =>
-    b.avgMonthlySpend > (max?.avgMonthlySpend || 0) ? b : max, null);
-
-  const upTrends = budgetData.filter(b => b.trend === "up").length;
-  const downTrends = budgetData.filter(b => b.trend === "down").length;
-  const overallTrend = upTrends > downTrends ? "increasing" :
-    downTrends > upTrends ? "decreasing" : "stable";
-
-  const incomeContext = totalIncome
-    ? `- Monthly income: ₹${totalIncome}\n- Savings potential: ₹${totalIncome - totalBudget}`
-    : "";
-
-  try {
-    const chain = summaryPrompt.pipe(llm);
-    const response = await chain.invoke({
-      totalBudget: Math.round(totalBudget).toLocaleString(),
-      categoryCount: budgetData.length,
-      topCategory: topCategory?.category || "Unknown",
-      topAmount: Math.round(topCategory?.avgMonthlySpend || 0).toLocaleString(),
-      overallTrend,
-      incomeContext,
-    });
-
-    return response.content;
-  } catch (err) {
-    console.error("Financial summary generation failed:", err);
-    return "Your budgets are set based on your recent spending patterns.";
   }
 };

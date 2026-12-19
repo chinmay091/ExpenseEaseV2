@@ -1,4 +1,4 @@
-import { Goal, GoalContribution, Expense } from "../models/index.js";
+import { Goal, GoalContribution } from "../models/index.js";
 import { Op } from "sequelize";
 
 const parseDeadline = (deadline) => {
@@ -200,11 +200,6 @@ export const processAutoContribution = async (userId, incomeAmount, expenseId) =
     }
 
     return contributions;
-};
-
-export const autoContributeToGoals = async (userId) => {
-    console.log(`[GOAL] Auto-contribution check for user ${userId}`);
-    return [];
 };
 
 const formatGoalWithProgress = (goal) => {

@@ -19,7 +19,7 @@ export const fetchGmailTransactions = async (req, res) => {
         const emails = await fetchTransactionEmails(accessToken, maxResults);
 
         // Parse emails for transactions
-        const transactions = await parseTransactionEmails(emails);
+        const transactions = await parseTransactionEmails(emails, req.user.id);
 
         return res.status(200).json({
             success: true,

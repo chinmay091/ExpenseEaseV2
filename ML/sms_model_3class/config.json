@@ -10,12 +10,14 @@
   "hidden_dim": 3072,
   "id2label": {
     "0": "NotTransaction",
-    "1": "Transaction"
+    "1": "Debit",
+    "2": "Credit"
   },
   "initializer_range": 0.02,
   "label2id": {
-    "NotTransaction": 0,
-    "Transaction": 1
+    "Credit": 2,
+    "Debit": 1,
+    "NotTransaction": 0
   },
   "max_position_embeddings": 512,
   "model_type": "distilbert",

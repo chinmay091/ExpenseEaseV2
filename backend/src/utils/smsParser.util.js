@@ -29,11 +29,6 @@ export const extractEntities = (text) => {
     return entities;
 };
 
-export const parseAmount = (amountString) => {
-    if (!amountString) return null;
-    return parseFloat(amountString.replace(/,/g, ''));
-};
-
 export const buildDescription = (merchant, transactionType) => {
     if (merchant) {
         return `${transactionType === "credit" ? "From" : "To"} ${merchant}`;

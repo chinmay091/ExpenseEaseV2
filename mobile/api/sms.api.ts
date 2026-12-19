@@ -16,6 +16,8 @@ export type ParsedTransaction = {
   source: string;
   confidence: string;
   rawMessage?: string;
+  sourceRef?: string;
+  occurredAt?: string | null;
 };
 
 export type SmsParseResponse = {
