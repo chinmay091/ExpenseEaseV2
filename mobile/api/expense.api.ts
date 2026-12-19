@@ -5,7 +5,8 @@ export type CreateExpensePayload = {
   description?: string;
   type: "credit" | "debit";
   categoryId: string;
-  skipDuplicate?: boolean;
+  sourceRef?: string; // identifies an imported SMS/email so re-imports are skipped
+  date?: string; // ISO time the transaction happened
   receiptFileId?: string | null;
 };
 

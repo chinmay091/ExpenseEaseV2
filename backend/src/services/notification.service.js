@@ -185,53 +185,6 @@ export const checkBillReminders = async () => {
     return { checked: bills.length, reminders: notifications.length };
 };
 
-export const checkAnomalies = async (userId, expense) => {
-    const thirtyDaysAgo = new Date();
-    thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
-
-    const avgResult = await Expense.findOne({
-        where: {
-            userId,
-            categoryId: expense.categoryId,
-            type: "debit",
-            createdAt: { [Op.gte]: thirtyDaysAgo },
-            id: { [Op.ne]: expense.id },
-        },
-        attributes: [[fn("AVG", col("amount")), "avgAmount"]],
-    });
-
-    const avgAmount = Number(avgResult?.get("avgAmount")) || 0;
-    const currentAmount = Number(expense.amount);
-
-    // Dynamic threshold based on category volatility
-    const category = await Category.findByPk(expense.categoryId);
-    const categoryName = category?.name || "";
-
-    const CATEGORY_THRESHOLDS = {
-        "Bills": 2,           // Stable - flag at 2x
-        "Subscriptions": 2,   // Stable
-        "Food": 3,            // Normal
-        "Transport": 3,       // Normal
-        "Shopping": 3.5,      // Slightly volatile
-        "Entertainment": 3.5, // Slightly volatile
-        "Healthcare": 4,      // Volatile (medical emergencies)
-        "Travel": 5,          // Very volatile (trips vary widely)
-    };
-    const threshold = CATEGORY_THRESHOLDS[categoryName] || 3;
-
-    if (avgAmount > 0 && currentAmount > avgAmount * threshold) {
-        await sendPushNotification(
-            userId,
-            "🔔 Unusual Transaction",
-            `₹${currentAmount.toLocaleString()} on ${categoryName || "this category"} is ${Math.round(currentAmount / avgAmount)}x your average`,
-            { type: "anomaly", expenseId: expense.id }
-        );
-        return true;
-    }
-
-    return false;
-};
-
 export const sendWeeklySummary = async (userId) => {
     const weekAgo = new Date();
     weekAgo.setDate(weekAgo.getDate() - 7);

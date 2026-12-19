@@ -1,6 +1,5 @@
 import { Budget, Category, Expense } from "../models/index.js";
 import { Op, fn, col, literal } from "sequelize";
-import sequelize from "../config/database.js";
 import { getMlSignals } from "./mlClient.service.js";
 import { generateBudgetExplanationsBatch } from "./budgetExplanation.service.js";
 
@@ -240,7 +239,7 @@ export const generateBudgetsForUser = async ({
       if (trend === "up") suggested *= 1.08;
       if (trend === "down") suggested *= 0.95;
 
-      // Never go below ML prediction
+      // Never go below the EWMA forecast
       suggested = Math.max(suggested, predicted_spend);
     }
 

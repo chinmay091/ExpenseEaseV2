@@ -7,6 +7,10 @@ import {
     decodeToken 
 } from "../utils/jwt.util.js";
 import { Op } from "sequelize";
+import crypto from "crypto";
+
+// Only a hash of each refresh token is stored, so a leaked database cannot be used to sign in.
+const hashToken = (token) => crypto.createHash("sha256").update(token).digest("hex");
 
 // Helper to create and store refresh token
 const createRefreshTokenForUser = async (userId) => {
@@ -15,7 +19,7 @@ const createRefreshTokenForUser = async (userId) => {
     
     // Store refresh token in database
     await RefreshToken.create({
-        token: refreshToken,
+        token: hashToken(refreshToken),
         userId: userId,
         expiresAt: new Date(decoded.exp * 1000), // Convert Unix timestamp to Date
     });
@@ -81,7 +85,7 @@ export const refreshTokens = async ({ refreshToken }) => {
     // Check if token exists in database (not revoked)
     const storedToken = await RefreshToken.findOne({
         where: {
-            token: refreshToken,
+            token: hashToken(refreshToken),
             userId: decoded.id,
             expiresAt: { [Op.gt]: new Date() }, // Not expired
         },
@@ -108,7 +112,7 @@ export const logoutUser = async ({ userId, refreshToken }) => {
     if (refreshToken) {
         await RefreshToken.destroy({
             where: {
-                token: refreshToken,
+                token: hashToken(refreshToken),
                 userId: userId,
             },
         });

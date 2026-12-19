@@ -8,7 +8,8 @@ export const createExpense = async ({
   description,
   type,
   categoryId,
-  skipDuplicate = false,
+  sourceRef,
+  date,
 }) => {
   const user = await User.findByPk(userId);
 
@@ -22,33 +23,31 @@ export const createExpense = async ({
     throw new Error("Category not found");
   }
 
-  if (skipDuplicate) {
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
-
-    const existingExpense = await Expense.findOne({
-      where: {
-        userId,
-        amount: parseFloat(amount),
-        type,
-        createdAt: {
-          [Op.gte]: today,
-        },
-      },
-    });
-
-    if (existingExpense) {
-      return { skipped: true, reason: 'duplicate' };
-    }
-  }
-
-  const expense = await Expense.create({
+  const values = {
     userId,
     amount,
     description,
     type,
     categoryId,
-  });
+    sourceRef: sourceRef ?? null,
+    // Imported transactions are dated when they happened, not when they were imported.
+    ...(date && { createdAt: new Date(date) }),
+  };
+
+  let expense;
+  if (sourceRef) {
+    // The unique (user_id, source_ref) index makes this safe against concurrent imports.
+    const [row, created] = await Expense.findOrCreate({
+      where: { userId, sourceRef },
+      defaults: values,
+    });
+    if (!created) {
+      return { skipped: true, reason: "duplicate" };
+    }
+    expense = row;
+  } else {
+    expense = await Expense.create(values);
+  }
 
   if (type === "credit") {
     try {

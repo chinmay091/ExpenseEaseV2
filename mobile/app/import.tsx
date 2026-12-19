@@ -2,11 +2,11 @@ import { View, Text, StyleSheet, TouchableOpacity, ScrollView, Alert, ActivityIn
 import { useState, useEffect } from "react";
 import { useTheme } from "@/hooks/use-theme";
 import { IconSymbol } from "@/components/ui/icon-symbol";
-import { useSmsReader, SmsMessage } from "@/hooks/useSmsReader";
+import { useSmsReader } from "@/hooks/useSmsReader";
 import { useGoogleAuth } from "@/hooks/useGoogleAuth";
 import { parseSmsMessages, ParsedTransaction } from "@/api/sms.api";
 import { fetchGmailTransactions, GmailTransaction } from "@/api/gmail.api";
-import { createExpense, getExpenses, Expense } from "@/api/expense.api";
+import { createExpense } from "@/api/expense.api";
 import { getCategories, Category } from "@/api/category.api";
 import { getCurrentUser } from "@/api/user.api";
 import { Picker } from "@react-native-picker/picker";
@@ -196,7 +196,8 @@ export default function ImportScreen() {
           description: tx.description || tx.merchant || "Imported transaction",
           type: tx.type,
           categoryId: defaultCategoryId!,
-          skipDuplicate: true,
+          sourceRef: tx.sourceRef,
+          date: tx.occurredAt ?? undefined,
         });
         
         if (result.skipped) {

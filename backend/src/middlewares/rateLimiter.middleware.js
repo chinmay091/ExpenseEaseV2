@@ -7,15 +7,6 @@ const getKey = (req, prefix = "") => {
     return prefix ? `${prefix}:anonymous` : "anonymous";
 };
 
-export const globalLimiter = rateLimit({
-    windowMs: 15 * 60 * 1000,
-    max: 1000,
-    message: { success: false, error: "Too many requests, please try again later.", code: "RATE_LIMITED" },
-    standardHeaders: true,
-    legacyHeaders: false,
-    keyGenerator: (req) => getKey(req),
-});
-
 export const llmLimiter = rateLimit({
     windowMs: 60 * 1000,
     max: 15,

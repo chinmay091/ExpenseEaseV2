@@ -60,8 +60,3 @@ export const getReportData = async (
   );
   return response.data.data;
 };
-
-// Get CSV download URL
-export const getCSVDownloadUrl = (year: number, month: number): string => {
-  return `/reports/csv?year=${year}&month=${month}`;
-};

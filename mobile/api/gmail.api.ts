@@ -10,6 +10,8 @@ export type GmailTransaction = {
   emailSubject?: string;
   emailFrom?: string;
   confidence: string;
+  sourceRef?: string;
+  occurredAt?: string | null;
 };
 
 export type GmailFetchResponse = {

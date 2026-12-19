@@ -20,10 +20,9 @@ A full-stack personal finance assistant built with React Native (Expo) and Node.
 - Soft delete pattern for data retention and recovery
 
 ### Automatic Budget Generation
-- Analyzes 3-6 months of spending history per category
-- **Dynamic seasonal multipliers** - Learns from user's own spending patterns
+- Analyzes up to 12 months of spending history per category
 - **Exponential Weighted Moving Average (EWMA)** - Recent months weighted higher
-- **Category-specific volatility thresholds** - Different expected variance per category
+- **Category-specific volatility buffer** - 5-20% headroom based on each category's own spending variance
 - **Dynamic confidence scoring** - Based on data quality, not hardcoded
 - Falls back to LLM (Google Gemini) for explanation generation
 
@@ -55,7 +54,6 @@ A full-stack personal finance assistant built with React Native (Expo) and Node.
 ### Push Notifications
 - Budget overspend warnings (90%+ usage)
 - Bill due date reminders
-- Anomaly detection for unusual transactions
 - Weekly spending summaries
 
 ---
@@ -77,7 +75,7 @@ A full-stack personal finance assistant built with React Native (Expo) and Node.
 ```
 - JWT with access/refresh token rotation
 - Bcrypt password hashing (10 salt rounds)
-- Token blacklisting on logout
+- Refresh token revoked on logout; only a SHA-256 hash of each refresh token is stored
 - Automatic token refresh via Axios interceptors (frontend)
 
 ### Rate Limiting
@@ -121,14 +119,18 @@ ANALYTICS: 1800s    // 30 minutes - analytics data
 ```
 - MD5 hashing for cache key generation
 - TTL-based automatic expiration
-- Rate limiter storage (persistent across restarts)
+- Rate limits are counted in memory per server instance (they reset on restart)
 - Graceful degradation when Redis unavailable
 
 ### ML Integration
 | Model | Purpose | Format |
 |-------|---------|--------|
 | SMS Classifier | Transactional vs non-transactional SMS (3-class: Debit/Credit/Non) | DistilBERT (ONNX) |
-| Budget Predictor | Spending forecasting with trends & volatility | LSTM (ONNX) |
+| Budget Forecast | Next-month spending per category with trend & volatility | EWMA (JavaScript) |
+
+- The SMS classifier is trained on a dataset built from real SMS on 4 people's phones, expanded with GPT-generated messages, with Debit/Credit labels from keyword rules (`ML/relabel_dataset.py`). Its accuracy on real SMS is measured with the scripts described in [BENCHMARKS.md](BENCHMARKS.md).
+- An LSTM (ONNX) was tried for the budget forecast and removed: trained on 70 synthetic sequences, it predicted about 2,200-3,050 whatever the input ([BENCHMARKS.md](BENCHMARKS.md)). Its training script is kept in `ML/budget-service/notebooks/train_lstm.py`.
+- Model weights and training data are not in git (too large); the backend falls back to rules when the SMS model file is missing.
 
 ### Background Jobs (BullMQ)
 Distributed job scheduling with Redis-backed persistence. Safe for multi-instance deployments.
@@ -137,7 +139,6 @@ Distributed job scheduling with Redis-backed persistence. Safe for multi-instanc
 |----------|-----|-------------|
 | 12:00 AM | Budget Recalculation | Regenerate budgets for all users |
 | 3:00 AM | Token Cleanup | Remove expired refresh tokens |
-| 6:00 AM | Goal Contributions | Process auto-contributions |
 | 8:00 AM | Bill Reminders | Send due date notifications |
 | 9:00 AM | Budget Warnings | Alert users at 90% budget usage |
 | 10:00 AM Sun | Weekly Summary | Send spending summaries |
@@ -170,10 +171,10 @@ cd ExpenseEaseV2
 # Create .env file (optional - defaults work for local dev)
 cp backend/env.example backend/.env
 
-# Start all services (PostgreSQL, Redis, Backend)
+# Start PostgreSQL and Redis
 docker-compose up -d
 
-# Backend runs at http://localhost:5000
+# Then start the backend as in Manual Setup; it runs at http://localhost:5000
 ```
 
 ### Manual Setup
@@ -194,7 +195,11 @@ npx expo start
 ### Environment Variables
 ```env
 PORT=5000
-DATABASE_URL=postgres://user:pass@localhost:5432/expenseease
+DB_HOST=localhost
+DB_PORT=5432
+DB_USER=postgres
+DB_PASSWORD=your_password
+DB_NAME=expenseease
 
 # Authentication
 JWT_ACCESS_SECRET=your_access_secret
@@ -206,7 +211,7 @@ LLM_ENABLED=true
 
 # ML Model (SMS Classification)
 SMS_ML_MODEL_ENABLED=true
-SMS_ML_MODEL_PATH=../ML/sms_classifier.onnx
+SMS_ML_MODEL_PATH=../ML/new_model/sms_classifier.onnx
 
 # Caching + Rate Limiting
 REDIS_URL=redis://localhost:6379
@@ -227,8 +232,8 @@ npx expo run:android  # For development build
 | Layer | Implementation |
 |-------|----------------|
 | Passwords | Bcrypt (10 rounds) |
-| Tokens | JWT RS256, 15min access / 7day refresh |
-| API | Rate limiting, CORS, Helmet.js |
+| Tokens | JWT HS256, 15min access / 7day refresh (refresh tokens stored hashed) |
+| API | Rate limiting, CORS |
 | Input | Zod validation on all endpoints |
 | Database | Parameterized queries (Sequelize) |
 

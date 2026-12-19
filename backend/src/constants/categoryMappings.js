@@ -69,11 +69,3 @@ export const DEFAULT_CATEGORY_KEYWORDS = {
     ],
     "Other": [],
 };
-
-export const INCOME_KEYWORDS = [
-    "salary", "credited", "received", "refund", "cashback",
-    "reward", "bonus", "incentive", "reimbursement",
-    "dividend", "interest credited", "deposit",
-];
-
-export const DEFAULT_CATEGORY = "Other";

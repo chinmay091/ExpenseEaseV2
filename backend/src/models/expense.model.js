@@ -46,10 +46,22 @@ const Expense = sequelize.define(
       allowNull: true,
       field: "receipt_file_id",
     },
+    // SHA-256 identifying the imported SMS or email; null for manual entries.
+    sourceRef: {
+      type: DataTypes.STRING(64),
+      allowNull: true,
+      field: "source_ref",
+    },
   },
   {
     tableName: "expenses",
     timestamps: true,
+    indexes: [
+      {
+        unique: true,
+        fields: ["user_id", "source_ref"],
+      },
+    ],
   }
 );
 

@@ -5,8 +5,6 @@ import userRoutes from "./src/routes/user.routes.js";
 import expenseRoutes from "./src/routes/expense.routes.js";
 import categoryRoutes from "./src/routes/category.routes.js";
 import budgetRoutes from "./src/routes/budget.routes.js";
-import devRoutes from "./src/routes/dev.routes.js";
-import mlRoutes from "./src/routes/ml.routes.js";
 import authRoutes from "./src/routes/auth.routes.js";
 import goalRoutes from "./src/routes/goal.routes.js";
 import chatRoutes from "./src/routes/chat.routes.js";
@@ -46,8 +44,6 @@ app.use("/api/bills", billRoutes);
 app.use("/api/analytics", analyticsRoutes);
 app.use("/api/groups", groupRoutes);
 app.use("/api/jobs", jobRoutes);
-app.use("/api/dev", devRoutes);
-app.use("/api/ml", mlRoutes);
 
 export default app;
 

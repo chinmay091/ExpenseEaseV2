@@ -106,7 +106,8 @@ export default function DashboardScreen() {
               description: tx.description || tx.merchant || "Auto-imported",
               type: tx.type,
               categoryId: defaultCategory.id,
-              skipDuplicate: true,
+              sourceRef: tx.sourceRef,
+              date: tx.occurredAt ?? undefined,
             });
             
             if (!importResult.skipped) {

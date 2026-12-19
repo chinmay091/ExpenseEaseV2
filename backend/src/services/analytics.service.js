@@ -1,4 +1,4 @@
-import { Expense, Category, Budget } from "../models/index.js";
+import { Expense, Category } from "../models/index.js";
 import { Op, fn, col, literal } from "sequelize";
 import { ChatGoogleGenerativeAI } from "@langchain/google-genai";
 
@@ -217,30 +217,4 @@ const generateAIInsight = async (data) => {
 
     const response = await llm.invoke(prompt);
     return typeof response.content === "string" ? response.content.trim() : null;
-};
-
-export const getMerchantSuggestions = async (description) => {
-    const merchantMap = {
-        swiggy: { category: "Food", merchant: "Swiggy" },
-        zomato: { category: "Food", merchant: "Zomato" },
-        uber: { category: "Transport", merchant: "Uber" },
-        ola: { category: "Transport", merchant: "Ola" },
-        amazon: { category: "Shopping", merchant: "Amazon" },
-        flipkart: { category: "Shopping", merchant: "Flipkart" },
-        netflix: { category: "Entertainment", merchant: "Netflix" },
-        spotify: { category: "Entertainment", merchant: "Spotify" },
-        gpay: { category: "Transfer", merchant: "Google Pay" },
-        phonepe: { category: "Transfer", merchant: "PhonePe" },
-        paytm: { category: "Transfer", merchant: "Paytm" },
-    };
-
-    const lowerDesc = description.toLowerCase();
-
-    for (const [keyword, info] of Object.entries(merchantMap)) {
-        if (lowerDesc.includes(keyword)) {
-            return info;
-        }
-    }
-
-    return null;
 };

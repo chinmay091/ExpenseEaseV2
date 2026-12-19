@@ -12,3 +12,6 @@ build/
 
 # OS
 .DS_Store
+
+# Language data tesseract.js downloads at runtime
+*.traineddata

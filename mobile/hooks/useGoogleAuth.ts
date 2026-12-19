@@ -1,5 +1,5 @@
 import { useState, useCallback, useEffect } from "react";
-import { Alert, Platform } from "react-native";
+import { Alert } from "react-native";
 import Constants from "expo-constants";
 
 export type GoogleUser = {
@@ -62,7 +62,6 @@ export const useGoogleAuth = () => {
       const clientId = webClientId || "461574312562-3kgqc0nj0qucvp993moufvv0qf6nsmlc.apps.googleusercontent.com";
       await GoogleSignin.configure({
         webClientId: clientId,
-        offlineAccess: true,
         scopes: ["https://www.googleapis.com/auth/gmail.readonly"],
       });
       setIsConfigured(true);

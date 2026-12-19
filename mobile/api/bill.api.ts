@@ -34,11 +34,6 @@ export const getUpcomingBills = async (days?: number): Promise<Bill[]> => {
   return response.data;
 };
 
-export const getBill = async (id: string): Promise<Bill> => {
-  const response = await api.get(`/bills/${id}`);
-  return response.data;
-};
-
 export const createBill = async (payload: CreateBillPayload): Promise<Bill> => {
   const response = await api.post('/bills', payload);
   return response.data;

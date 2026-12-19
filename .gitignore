@@ -58,11 +58,12 @@ wandb/
 mlruns/
 
 # ML Model directories (keep config files)
-ML/sms_model/model.safetensors
-ML/sms_model/checkpoint-*/
-ML/sms_model_3class/
+# Old 2-class model (replaced by ML/sms_model_3class)
+ML/sms_model/
 ML/new_model/
-ML/relabel_dataset.py
+ML/sms_model_finetuned/
+# Real SMS (personal data): never commit
+ML/sms_classifier/data/
 
 # Jupyter
 .ipynb_checkpoints/

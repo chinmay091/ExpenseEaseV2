@@ -2,7 +2,7 @@ export const HARD_NON_TRANSACTIONAL = [
     "otp", "one time password", "verification code", "login code", "security code",
     "valid for", "expires in", "do not share", "never share",
     "promo code", "offer code", "discount code", "coupon code", "use code",
-    "balance is", "available balance", "avl bal", "closing balance", "current balance",
+    // Balance phrases are soft negatives below: most debit/credit SMS also state the balance.
     "emi due", "bill due", "payment due", "due date", "reminder:",
     "welcome to", "thank you for registering", "successfully registered",
     "track your order", "order delivered", "shipment", "out for delivery",
@@ -14,6 +14,8 @@ export const HARD_NON_TRANSACTIONAL = [
 export const SOFT_NEGATIVES = [
     { pattern: /balance.*(?:is|:)\s*(?:rs|inr|₹)/i, penalty: 0.4 },
     { pattern: /available.*balance/i, penalty: 0.4 },
+    { pattern: /\bavl\.?\s*bal/i, penalty: 0.4 },
+    { pattern: /(?:closing|current)\s+balance/i, penalty: 0.4 },
     { pattern: /minimum.*balance/i, penalty: 0.3 },
     { pattern: /check.*balance/i, penalty: 0.3 },
     { pattern: /rewards?\s*(?:points?|balance)/i, penalty: 0.5 },
@@ -55,9 +57,6 @@ export const REGEX_PATTERNS = {
 export const CREDIT_PATTERNS = /\b(credited|received|refund|cashback|deposited)\b/i;
 export const DEBIT_PATTERNS = /\b(debited|spent|paid|sent|withdrawn|purchase|transferred|deducted)\b/i;
 
-// Balance notation patterns (should NOT be used for transaction type detection)
-export const BALANCE_CREDIT_INDICATOR = /(?:bal|balance)[.\s:]*(?:rs|inr|₹)?[.\s]*[\d,]+[.\s]*cr\b/i;
-
 export const ML_CONFIG = {
     CONFIDENCE_THRESHOLD: 0.7,
     MAX_LENGTH: 128,
@@ -67,37 +66,38 @@ export const ML_CONFIG = {
 };
 
 // Official bank sender ID patterns (Indian banks)
-// Format: XX-XXXXXX where XX is prefix (AD/AM/VM/VD etc.) and XXXXXX is bank code
+// Format: XX-XXXXXX where XX is a two-letter operator + circle prefix (AD, VM, JK, BZ, ...)
+// and XXXXXX is the bank code. Any prefix is accepted: it depends on the user's operator.
 export const OFFICIAL_BANK_SENDERS = [
     // Major bank patterns
-    /^[AV][DM]-SBI/i,           // State Bank of India
-    /^[AV][DM]-HDFC/i,          // HDFC Bank
-    /^[AV][DM]-ICICI/i,         // ICICI Bank
-    /^[AV][DM]-AXIS/i,          // Axis Bank
-    /^[AV][DM]-KOTAK/i,         // Kotak Mahindra Bank
-    /^[AV][DM]-PNBSMS/i,        // Punjab National Bank
-    /^[AV][DM]-BOBIN/i,         // Bank of Baroda
-    /^[AV][DM]-CANBNK/i,        // Canara Bank
-    /^[AV][DM]-UNIONB/i,        // Union Bank
-    /^[AV][DM]-IDFCFB/i,        // IDFC First Bank
-    /^[AV][DM]-YESBK/i,         // Yes Bank
-    /^[AV][DM]-INDUSB/i,        // IndusInd Bank
-    /^[AV][DM]-FEDERL/i,        // Federal Bank
-    /^[AV][DM]-PAYTMB/i,        // Paytm Payments Bank
-    /^[AV][DM]-AIRTEL/i,        // Airtel Payments Bank
-    /^[AV][DM]-JIOBNK/i,        // Jio Payments Bank
+    /^[A-Z]{2}-SBI/i,           // State Bank of India
+    /^[A-Z]{2}-HDFC/i,          // HDFC Bank
+    /^[A-Z]{2}-ICICI/i,         // ICICI Bank
+    /^[A-Z]{2}-AXIS/i,          // Axis Bank
+    /^[A-Z]{2}-KOTAK/i,         // Kotak Mahindra Bank
+    /^[A-Z]{2}-PNBSMS/i,        // Punjab National Bank
+    /^[A-Z]{2}-BOBIN/i,         // Bank of Baroda
+    /^[A-Z]{2}-CANBNK/i,        // Canara Bank
+    /^[A-Z]{2}-UNIONB/i,        // Union Bank
+    /^[A-Z]{2}-IDFCFB/i,        // IDFC First Bank
+    /^[A-Z]{2}-YESBK/i,         // Yes Bank
+    /^[A-Z]{2}-INDUSB/i,        // IndusInd Bank
+    /^[A-Z]{2}-FEDERL/i,        // Federal Bank
+    /^[A-Z]{2}-PAYTMB/i,        // Paytm Payments Bank
+    /^[A-Z]{2}-AIRTEL/i,        // Airtel Payments Bank
+    /^[A-Z]{2}-JIOBNK/i,        // Jio Payments Bank
     // SVC Bank (from example message)
-    /^[AV][DM]-SVCBNK/i,        // SVC Co-operative Bank
-    /^[AV][DM]-SVCOBL/i,        // SVC Bank alternate
+    /^[A-Z]{2}-SVCBNK/i,        // SVC Co-operative Bank
+    /^[A-Z]{2}-SVCOBL/i,        // SVC Bank alternate
     // Generic bank patterns (6+ alphanumeric after prefix)
-    /^[AV][DM]-[A-Z]{4,}BK/i,   // Standard bank format ending with BK
-    /^[AV][DM]-[A-Z]{4,}BNK/i,  // Standard bank format ending with BNK
-    /^[AV][DM]-[A-Z]{2,}BANK/i, // Standard bank format ending with BANK
+    /^[A-Z]{2}-[A-Z]{4,}BK/i,   // Standard bank format ending with BK
+    /^[A-Z]{2}-[A-Z]{4,}BNK/i,  // Standard bank format ending with BNK
+    /^[A-Z]{2}-[A-Z]{2,}BANK/i, // Standard bank format ending with BANK
     // UPI apps
-    /^[AV][DM]-GPAY/i,          // Google Pay
-    /^[AV][DM]-PAYTM/i,         // Paytm
-    /^[AV][DM]-PHONEPE/i,       // PhonePe
-    /^[AV][DM]-BHIM/i,          // BHIM UPI
+    /^[A-Z]{2}-GPAY/i,          // Google Pay
+    /^[A-Z]{2}-PAYTM/i,         // Paytm
+    /^[A-Z]{2}-PHONEPE/i,       // PhonePe
+    /^[A-Z]{2}-BHIM/i,          // BHIM UPI
 ];
 
 // Function to check if sender is an official bank

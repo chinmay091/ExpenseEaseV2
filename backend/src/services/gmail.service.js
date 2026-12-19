@@ -1,4 +1,5 @@
 import axios from 'axios';
+import crypto from 'crypto';
 import { HumanMessage, SystemMessage } from "@langchain/core/messages";
 import { getLLM, isLLMEnabled, extractJSON } from "../utils/llm.util.js";
 import { getCached, setCache, CACHE_KEYS, CACHE_TTL } from "../config/redis.js";
@@ -93,7 +94,7 @@ Example outputs:
 {"isTransaction": true, "amount": 1500, "type": "debit", "merchant": "Zomato", "description": "Food order", "date": "2024-01-15"}
 {"isTransaction": false}`;
 
-export const parseTransactionEmails = async (emails) => {
+export const parseTransactionEmails = async (emails, userId) => {
     const transactions = [];
 
     for (const email of emails) {
@@ -103,11 +104,20 @@ export const parseTransactionEmails = async (emails) => {
 
             if (!body) continue;
 
-            const cacheKey = `${headers.subject || ''}_${body.substring(0, 200)}`;
+            const meta = {
+                source: 'gmail',
+                emailSubject: headers.subject,
+                emailFrom: headers.from,
+                sourceRef: crypto.createHash('sha256').update(`gmail|${email.id}`).digest('hex'),
+                occurredAt: email.internalDate ? new Date(Number(email.internalDate)).toISOString() : null,
+            };
+
+            // Keyed by user and Gmail message id: one user's parsed email is never served to another.
+            const cacheKey = `${userId}:${email.id}`;
             const cached = await getCached(CACHE_KEYS.EMAIL_PARSE, cacheKey);
             if (cached) {
                 if (cached.isTransaction !== false && cached.amount) {
-                    transactions.push(cached);
+                    transactions.push({ ...cached, ...meta, confidence: 'high' });
                 }
                 continue;
             }
@@ -128,9 +138,7 @@ export const parseTransactionEmails = async (emails) => {
                     if (parsed.isTransaction !== false && parsed.amount) {
                         transactions.push({
                             ...parsed,
-                            source: 'gmail',
-                            emailSubject: headers.subject,
-                            emailFrom: headers.from,
+                            ...meta,
                             confidence: 'high',
                         });
                     }
@@ -143,9 +151,7 @@ export const parseTransactionEmails = async (emails) => {
                         amount: parseFloat(amount[1].replace(/,/g, '')),
                         type: isCredit ? 'credit' : 'debit',
                         description: headers.subject || 'Email transaction',
-                        source: 'gmail',
-                        emailSubject: headers.subject,
-                        emailFrom: headers.from,
+                        ...meta,
                         confidence: 'medium',
                     });
                 }

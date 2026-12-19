@@ -6,6 +6,7 @@ import {
     CREDIT_PATTERNS,
     DEBIT_PATTERNS,
 } from "../constants/smsPatterns.js";
+import { detectTransactionType } from "./smsParser.util.js";
 
 export const quickRegexCheck = (text) => {
     const hasAmount = /(?:rs|inr|₹)[\s.]*[\d,]+\.?\d*/i.test(text);
@@ -46,6 +47,11 @@ export const applySoftNegatives = (confidence, text) => {
 export const checkStrongPositives = (text) => {
     return STRONG_POSITIVES.some(p => p.test(text));
 };
+
+// Trust the model's debit/credit only when the model itself accepted the message;
+// when rules accepted it (rescue or regex fallback), take the type from the text.
+export const pickTransactionType = (decision, mlType, text) =>
+    decision.reason === "high_confidence_ml" ? mlType : detectTransactionType(text);
 
 export const finalDecision = (mlConfidence, text) => {
     const hardCheck = checkHardNegatives(text);
